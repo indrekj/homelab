@@ -225,7 +225,7 @@ midclt call initshutdownscript.create '{"type": "COMMAND", "command": "echo 15 >
 midclt call cronjob.create '{"user": "root", "description": "Prune unused Docker images (weekly)", "command": "docker image prune -af", "schedule": {"minute": "30", "hour": "3", "dom": "*", "month": "*", "dow": "6"}}'
 
 # Persistent directories (bind mounts)
-mkdir -p /mnt/ssd-storage/homelab/{traefik,home-assistant/config,plex/config,postgresql/pgdata,qbittorrent/config,prowlarr/config,radarr/config,sonarr/config,bazarr/config,recyclarr/config,cleanuparr/config,seerr/config,tautulli/config,scrutiny/config,scrutiny/influxdb,voice-assist/whisper,voice-assist/piper}
+mkdir -p /mnt/ssd-storage/homelab/{traefik,home-assistant/config,plex/config,postgresql/pgdata,gluetun,qbittorrent/config,prowlarr/config,radarr/config,sonarr/config,bazarr/config,recyclarr/config,cleanuparr/config,seerr/config,tautulli/config,scrutiny/config,scrutiny/influxdb,voice-assist/whisper,voice-assist/piper}
 
 # unpackerr bind-mounts downloads/ directly. If it does not exist yet Docker
 # creates it root-owned, and qBittorrent (568) can no longer write downloads.
@@ -315,6 +315,20 @@ gluetun picks a Latvian server. Tallinn has one AirVPN server, and it was over
 100% load when this was set up (2026-11-06). Riga had four servers at 27-65%.
 That choice can go stale, so check [AirVPN's status page](https://airvpn.org/status/)
 if speeds drop.
+
+gluetun connects only to servers in its own list. The list built into the
+image goes stale: AirVPN replaced all four Riga servers by 2026-11-30, and
+the tunnel stayed down for 20 days. `UPDATER_PERIOD` refreshes the list
+through the tunnel, so it cannot help once every known server is gone. The
+symptom is `unhealthy` in `docker ps` and `0 B received` from
+`nsenter -t $(docker inspect gluetun --format '{{.State.Pid}}') -n wg show`.
+Fetch the list over the home IP, then restart:
+
+```sh
+docker run --rm --cap-drop ALL -v /mnt/ssd-storage/homelab/gluetun:/gluetun \
+  qmcgaw/gluetun:v3.41.3 update -enduser -providers airvpn
+docker compose up -d --force-recreate gluetun && docker compose up -d
+```
 
 qBittorrent is bound to `tun0` (Options -> Advanced -> Network interface). This
 setting lives in `qBittorrent.conf` as `Session\Interface=tun0` and

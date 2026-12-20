@@ -25,6 +25,15 @@ services:
       # Nothing reads the exit IP file, and gluetun cannot write it without
       # DAC_OVERRIDE, because it creates /tmp/gluetun with no execute bit.
       PUBLICIP_ENABLED: "off"
+      # Fetches AirVPN's server list again through the tunnel and writes it to
+      # /gluetun/servers.json, which wins over the list built into the image.
+      # The built-in list goes stale. AirVPN replaced all its Latvian servers
+      # by 2026-11-30, and the tunnel stayed down for 20 days. The gluetun docs
+      # ask for at least 360h, or providers may block the updater.
+      UPDATER_PERIOD: 480h
+    # Keeps the updated servers.json across container recreates.
+    volumes:
+      - /mnt/ssd-storage/homelab/gluetun:/gluetun
     security_opt:
       - no-new-privileges:true
     cap_drop:
