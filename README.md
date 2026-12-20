@@ -131,6 +131,7 @@ left at its default: its cron script passes `RECYCLARR_LOG_LEVEL` as one
 ├── docker-compose.yml           # aggregates all services via `include:`
 ├── .env                         # secrets (gitignored) — see .env.example
 ├── .github/dependabot.yml       # weekly PRs bumping pinned image tags
+├── host/                        # scripts that TrueNAS cron jobs run on the host
 └── services/
     ├── traefik/
     │   ├── docker-compose.yml
@@ -223,6 +224,10 @@ midclt call initshutdownscript.create '{"type": "COMMAND", "command": "echo 15 >
 # no container yet, and Docker pulls those again on the next deploy. It runs
 # just before the weekly SSD trim at 04:00, so the trim covers the freed blocks.
 midclt call cronjob.create '{"user": "root", "description": "Prune unused Docker images (weekly)", "command": "docker image prune -af", "schedule": {"minute": "30", "hour": "3", "dom": "*", "month": "*", "dow": "6"}}'
+
+# Report unhealthy and stopped containers to Home Assistant. See "Container
+# health alerts" below.
+midclt call cronjob.create '{"user": "root", "description": "Report container health to Home Assistant", "command": "/mnt/ssd-storage/homelab-repo/host/container-health.sh", "schedule": {"minute": "*/5", "hour": "*", "dom": "*", "month": "*", "dow": "*"}}'
 
 # Persistent directories (bind mounts)
 mkdir -p /mnt/ssd-storage/homelab/{traefik,home-assistant/config,plex/config,postgresql/pgdata,gluetun,qbittorrent/config,prowlarr/config,radarr/config,sonarr/config,bazarr/config,recyclarr/config,cleanuparr/config,seerr/config,tautulli/config,scrutiny/config,scrutiny/influxdb,voice-assist/whisper,voice-assist/piper}
@@ -436,3 +441,34 @@ so nothing else on the LAN can send commands to the boiler. The passwords
 travel in cleartext, because port 1883 has no TLS. A new MQTT client needs its
 own user: a `.env` variable, a line in the compose `command`, and a section in
 `services/mosquitto/config/acl`.
+
+### Container health alerts
+
+Docker marks a failing container `unhealthy` and tells no one. gluetun stayed
+unhealthy for 20 days before anyone noticed. Now a phone push goes out when a
+container stays unhealthy, restarting, exited, dead or never started for 10
+minutes. A second push replaces it once all containers have been fine for 10
+minutes.
+
+`host/container-health.sh` runs every 5 minutes from a TrueNAS cron job (see
+Bootstrap). It posts the problem list to a Home Assistant webhook. The
+`HA_HEALTH_WEBHOOK_ID` variable in `.env` names the webhook. The ID works as a
+password, and this repo is public.
+
+The Home Assistant side lives in its untracked config, not in this repo:
+
+- Helper `input_text.container_problems` (max 255) holds the latest list.
+- Automation "Container health report" has the webhook trigger (POST, local
+  only) and copies the list into the helper.
+- Automation "Container health alert" pushes the list to
+  `notify.mobile_app_pixel_9_pro` once the helper has held the same non-empty
+  value for 10 minutes. The wait keeps deploys and VPN reconnects quiet.
+- Automation "Container health recovered" pushes "healthy again" once the
+  helper has been empty for 10 minutes, and only after an alert. Both pushes
+  share the tag `container-health`, so the second replaces the first on the
+  phone.
+
+Limits: only 8 of the 20 containers define a healthcheck, so the rest alert
+only when they stop or crash-loop. A container stopped on purpose alerts too.
+Home Assistant runs on the same host, so a dead host or a dead Home Assistant
+sends nothing.
