@@ -27,6 +27,8 @@ updates:
     # January release (2026.12 -> 2027.1) parses as a major and a blanket
     # ignore would silently stop its updates for the year. Ignore has no
     # exemption syntax, so a new service must be added here too.
+    # Dependabot names an image without its registry host, so an entry with
+    # `ghcr.io/` or `lscr.io/` in front matches nothing.
     ignore:
       - dependency-name: traefik
         update-types: ["version-update:semver-major"]
@@ -34,25 +36,25 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: plexinc/pms-docker
         update-types: ["version-update:semver-major"]
-      - dependency-name: lscr.io/linuxserver/*
+      - dependency-name: linuxserver/*
         update-types: ["version-update:semver-major"]
       - dependency-name: golift/unpackerr
         update-types: ["version-update:semver-major"]
-      - dependency-name: ghcr.io/cleanuparr/cleanuparr
+      - dependency-name: cleanuparr/cleanuparr
         update-types: ["version-update:semver-major"]
-      - dependency-name: ghcr.io/recyclarr/recyclarr
+      - dependency-name: recyclarr/recyclarr
         update-types: ["version-update:semver-major"]
-      - dependency-name: ghcr.io/seerr-team/seerr
+      - dependency-name: seerr-team/seerr
         update-types: ["version-update:semver-major"]
-      - dependency-name: ghcr.io/tautulli/tautulli
+      - dependency-name: tautulli/tautulli
         update-types: ["version-update:semver-major"]
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
       - dependency-name: rhasspy/*
         update-types: ["version-update:semver-major"]
-      - dependency-name: ghcr.io/analogj/scrutiny
+      - dependency-name: analogj/scrutiny
         update-types: ["version-update:semver-major"]
-      - dependency-name: ghcr.io/gethomepage/homepage
+      - dependency-name: gethomepage/homepage
         update-types: ["version-update:semver-major"]
       - dependency-name: qmcgaw/gluetun
         update-types: ["version-update:semver-major"]
